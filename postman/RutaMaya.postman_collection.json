@@ -1,0 +1,2416 @@
+{
+  "info": {
+    "name": "RutaMaya - Terminal de Autobuses",
+    "description": "Pruebas de los endpoints y triggers. Corre las carpetas en orden (o toda la colección con Run collection). Las peticiones marcadas con ✘ DEBEN fallar: su test verifica el 409.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Preparación",
+      "description": "Correr primero: guarda en variables los ids del seed.sql.",
+      "item": [
+        {
+          "name": "Salud de la API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Catálogos (guarda ids en variables)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/catalogos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "catalogos"
+              ]
+            },
+            "description": "Terminales, rutas con escalas, servicios, descuentos, autobuses, conductores y andenes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "const bus = (n) => r.autobuses.find((b) => b.numero_economico === n).id_autobus;",
+                  "const cond = (n) => r.conductores.find((c) => `${c.nombre} ${c.apellidos}` === n).id_conductor;",
+                  "const ruta = (c) => r.rutas.find((x) => x.codigo === c).id_ruta;",
+                  "const serv = (n) => r.tipos_servicio.find((t) => t.nombre === n).id_tipo_servicio;",
+                  "const term = (c) => r.terminales.find((t) => t.ciudad === c).id_terminal;",
+                  "pm.collectionVariables.set(\"bus_rm101\", bus(\"RM-101\"));",
+                  "pm.collectionVariables.set(\"bus_rm102\", bus(\"RM-102\"));",
+                  "pm.collectionVariables.set(\"bus_rm201\", bus(\"RM-201\"));",
+                  "pm.collectionVariables.set(\"bus_rm202_mantenimiento\", bus(\"RM-202\"));",
+                  "pm.collectionVariables.set(\"cond_jose_luis\", cond(\"José Luis Canché Pech\"));",
+                  "pm.collectionVariables.set(\"cond_maria\", cond(\"María Dzul Chan\"));",
+                  "pm.collectionVariables.set(\"cond_ricardo_vencida\", cond(\"Ricardo Chi Poot\"));",
+                  "pm.collectionVariables.set(\"ruta_mid_pcm\", ruta(\"MID-PCM\"));",
+                  "pm.collectionVariables.set(\"ruta_mid_ctm\", ruta(\"MID-CTM\"));",
+                  "pm.collectionVariables.set(\"serv_economico\", serv(\"Económico\"));",
+                  "pm.collectionVariables.set(\"serv_primera\", serv(\"Primera Clase\"));",
+                  "pm.collectionVariables.set(\"term_merida\", term(\"Mérida\"));",
+                  "pm.collectionVariables.set(\"term_valladolid\", term(\"Valladolid\"));",
+                  "pm.collectionVariables.set(\"anden1_merida\", r.andenes.find((a) => a.ciudad === \"Mérida\" && a.numero === 1).id_anden);",
+                  "pm.test(\"Catálogos cargados\", () => pm.expect(r.rutas.length).to.be.above(0));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Fecha aleatoria entre 30 y 330 días adelante: así la colección se puede",
+                  "// volver a correr sin chocar con corridas creadas en ejecuciones anteriores.",
+                  "const d = new Date();",
+                  "d.setDate(d.getDate() + 30 + Math.floor(Math.random() * 300));",
+                  "const sig = new Date(d); sig.setDate(d.getDate() + 1);",
+                  "const f = (x) => x.toISOString().slice(0, 10);",
+                  "pm.collectionVariables.set(\"fecha\", f(d));",
+                  "pm.collectionVariables.set(\"fecha_sig\", f(sig));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Corridas  [Endpoint 1]",
+      "description": "POST /api/corridas",
+      "item": [
+        {
+          "name": "Corrida A: Mérida→Playa 08:00 (Económico, RM-101)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas"
+              ]
+            },
+            "description": "Llega a Playa del Carmen a las 14:15. El trigger auxiliar genera su itinerario.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_ruta\": \"{{ruta_mid_pcm}}\",\n  \"id_tipo_servicio\": \"{{serv_economico}}\",\n  \"fecha_hora_salida_prog\": \"{{fecha}}T08:00\",\n  \"id_autobus\": \"{{bus_rm101}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"corrida_a\", r.corrida.id_corrida);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Corrida B: Mérida→Chetumal 08:10 (Económico, RM-102)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas"
+              ]
+            },
+            "description": "Se cruza en horario con la corrida A.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_ruta\": \"{{ruta_mid_ctm}}\",\n  \"id_tipo_servicio\": \"{{serv_economico}}\",\n  \"fecha_hora_salida_prog\": \"{{fecha}}T08:10\",\n  \"id_autobus\": \"{{bus_rm102}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"corrida_b\", r.corrida.id_corrida);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Corrida C: Mérida→Playa 18:00 (Primera, RM-201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas"
+              ]
+            },
+            "description": "Sale 3 h 45 min después de que llega la A (sirve para probar el descanso de 8 h).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_ruta\": \"{{ruta_mid_pcm}}\",\n  \"id_tipo_servicio\": \"{{serv_primera}}\",\n  \"fecha_hora_salida_prog\": \"{{fecha}}T18:00\",\n  \"id_autobus\": \"{{bus_rm201}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"corrida_c\", r.corrida.id_corrida);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Corrida D: Mérida→Playa día siguiente 08:00 (Económico, RM-101)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_ruta\": \"{{ruta_mid_pcm}}\",\n  \"id_tipo_servicio\": \"{{serv_economico}}\",\n  \"fecha_hora_salida_prog\": \"{{fecha_sig}}T08:00\",\n  \"id_autobus\": \"{{bus_rm101}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"corrida_d\", r.corrida.id_corrida);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Autobús en mantenimiento (RM-202)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_ruta\": \"{{ruta_mid_pcm}}\",\n  \"id_tipo_servicio\": \"{{serv_primera}}\",\n  \"fecha_hora_salida_prog\": \"{{fecha_sig}}T10:00\",\n  \"id_autobus\": \"{{bus_rm202_mantenimiento}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: api\", () => pm.expect(r.origen).to.eql(\"api\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Autobús ocupado en ese horario (RM-101)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_ruta\": \"{{ruta_mid_pcm}}\",\n  \"id_tipo_servicio\": \"{{serv_economico}}\",\n  \"fecha_hora_salida_prog\": \"{{fecha}}T09:00\",\n  \"id_autobus\": \"{{bus_rm101}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: api\", () => pm.expect(r.origen).to.eql(\"api\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar corridas programadas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/corridas?estado=PROGRAMADA",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "PROGRAMADA"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle de la corrida A (itinerario, asignaciones, boletos)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar corridas Mérida → Valladolid",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/buscar?origen={{term_merida}}&destino={{term_valladolid}}&fecha={{fecha}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "buscar"
+              ],
+              "query": [
+                {
+                  "key": "origen",
+                  "value": "{{term_merida}}"
+                },
+                {
+                  "key": "destino",
+                  "value": "{{term_valladolid}}"
+                },
+                {
+                  "key": "fecha",
+                  "value": "{{fecha}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Conductores  [Endpoint 3 · trg_before_asignar_conductor]",
+      "description": "POST /api/corridas/{id}/asignar-conductor",
+      "item": [
+        {
+          "name": "José Luis → corrida A (TITULAR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/asignar-conductor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "asignar-conductor"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_conductor\": \"{{cond_jose_luis}}\",\n  \"rol\": \"TITULAR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Ricardo → corrida A: licencia vencida",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/asignar-conductor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "asignar-conductor"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_conductor\": \"{{cond_ricardo_vencida}}\",\n  \"rol\": \"RELEVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: trigger\", () => pm.expect(r.origen).to.eql(\"trigger\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ José Luis → corrida B: horario traslapado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_b}}/asignar-conductor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_b}}",
+                "asignar-conductor"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_conductor\": \"{{cond_jose_luis}}\",\n  \"rol\": \"TITULAR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: trigger\", () => pm.expect(r.origen).to.eql(\"trigger\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ José Luis → corrida C: menos de 8 h de descanso",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_c}}/asignar-conductor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_c}}",
+                "asignar-conductor"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_conductor\": \"{{cond_jose_luis}}\",\n  \"rol\": \"TITULAR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: trigger\", () => pm.expect(r.origen).to.eql(\"trigger\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "José Luis → corrida D (17 h de descanso)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_d}}/asignar-conductor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_d}}",
+                "asignar-conductor"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_conductor\": \"{{cond_jose_luis}}\",\n  \"rol\": \"TITULAR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "María → corrida C (TITULAR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_c}}/asignar-conductor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_c}}",
+                "asignar-conductor"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_conductor\": \"{{cond_maria}}\",\n  \"rol\": \"TITULAR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Segundo TITULAR en corrida A (sin reemplazar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/asignar-conductor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "asignar-conductor"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_conductor\": \"{{cond_maria}}\",\n  \"rol\": \"TITULAR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: constraint\", () => pm.expect(r.origen).to.eql(\"constraint\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Andenes  [Endpoint 4 · trg_before_asignar_anden]",
+      "description": "POST /api/corridas/{id}/asignar-anden. El andén 1 de Mérida tiene cupo 1.",
+      "item": [
+        {
+          "name": "Andén 1 Mérida → corrida A (07:30–08:00)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/asignar-anden",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "asignar-anden"
+              ]
+            },
+            "description": "Sin horas: se calculan con el itinerario (salida: 30 min antes).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_anden\": \"{{anden1_merida}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"asig_anden_a\", r.asignacion.id_asignacion_anden);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Andén 1 Mérida → corrida B: cupo máximo alcanzado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_b}}/asignar-anden",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_b}}",
+                "asignar-anden"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_anden\": \"{{anden1_merida}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: trigger\", () => pm.expect(r.origen).to.eql(\"trigger\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Andén 1 Mérida → corrida C (17:30–18:00)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_c}}/asignar-anden",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_c}}",
+                "asignar-anden"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_anden\": \"{{anden1_merida}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ocupación real: OCUPAR andén de la corrida A",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/andenes/{{asig_anden_a}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "andenes",
+                "{{asig_anden_a}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accion\": \"OCUPAR\",\n  \"hora\": \"{{fecha}}T07:42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ocupación real: LIBERAR andén de la corrida A",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/andenes/{{asig_anden_a}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "andenes",
+                "{{asig_anden_a}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accion\": \"LIBERAR\",\n  \"hora\": \"{{fecha}}T08:06\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Boletos  [Endpoints 5 y 6 · trg_before_boleto_traslape]",
+      "description": "Venta por tramo, cambio de asiento, cambio de horario y cancelación.",
+      "item": [
+        {
+          "name": "Mapa de asientos de la corrida A, tramo 1→3",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/asientos?origen=1&destino=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "asientos"
+              ],
+              "query": [
+                {
+                  "key": "origen",
+                  "value": "1"
+                },
+                {
+                  "key": "destino",
+                  "value": "3"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Boleto 1: asiento 5, tramo 1→2 (Mérida→Valladolid, estudiante)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_corrida\": \"{{corrida_a}}\",\n  \"numero_asiento\": 5,\n  \"orden_origen\": 1,\n  \"orden_destino\": 2,\n  \"pasajero\": {\n    \"nombre\": \"Ana\",\n    \"apellidos\": \"Pérez Uc\",\n    \"email\": \"prueba@example.com\",\n    \"telefono\": \"9990000000\"\n  },\n  \"codigo_descuento\": \"ESTUDIANTE\",\n  \"metodo_pago\": \"EFECTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"boleto_1\", r.boleto.id_boleto);",
+                  "pm.collectionVariables.set(\"folio_1\", r.boleto.folio);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Boleto 2: mismo asiento 5, tramo 2→4 (no se cruza)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_corrida\": \"{{corrida_a}}\",\n  \"numero_asiento\": 5,\n  \"orden_origen\": 2,\n  \"orden_destino\": 4,\n  \"pasajero\": {\n    \"nombre\": \"Luis\",\n    \"apellidos\": \"Gómez May\",\n    \"email\": \"prueba@example.com\",\n    \"telefono\": \"9990000000\"\n  },\n  \"metodo_pago\": \"TARJETA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"boleto_2\", r.boleto.id_boleto);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Boleto 3: asiento 5, tramo 1→3 (se cruza)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_corrida\": \"{{corrida_a}}\",\n  \"numero_asiento\": 5,\n  \"orden_origen\": 1,\n  \"orden_destino\": 3,\n  \"pasajero\": {\n    \"nombre\": \"Eva\",\n    \"apellidos\": \"Ruiz Pool\",\n    \"email\": \"prueba@example.com\",\n    \"telefono\": \"9990000000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: trigger\", () => pm.expect(r.origen).to.eql(\"trigger\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambiar asiento: boleto 1 → asiento 6",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos/{{boleto_1}}/cambiar-asiento",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos",
+                "{{boleto_1}}",
+                "cambiar-asiento"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero_asiento\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Cambiar asiento: boleto 2 → asiento 6, tramo 1→4 (se cruza)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos/{{boleto_2}}/cambiar-asiento",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos",
+                "{{boleto_2}}",
+                "cambiar-asiento"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero_asiento\": 6,\n  \"orden_origen\": 1,\n  \"orden_destino\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: trigger\", () => pm.expect(r.origen).to.eql(\"trigger\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar boleto 1 por folio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/boletos/{{folio_1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos",
+                "{{folio_1}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Cambio de horario a la corrida B (no pasa por Valladolid)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos/{{boleto_1}}/cambiar-corrida",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos",
+                "{{boleto_1}}",
+                "cambiar-corrida"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_corrida_nueva\": \"{{corrida_b}}\",\n  \"numero_asiento\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: api\", () => pm.expect(r.origen).to.eql(\"api\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambio de horario: boleto 1 → corrida D, asiento 8",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos/{{boleto_1}}/cambiar-corrida",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos",
+                "{{boleto_1}}",
+                "cambiar-corrida"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_corrida_nueva\": \"{{corrida_d}}\",\n  \"numero_asiento\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Boleto 4 en corrida D (para cancelarlo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_corrida\": \"{{corrida_d}}\",\n  \"numero_asiento\": 20,\n  \"orden_origen\": 1,\n  \"orden_destino\": 4,\n  \"pasajero\": {\n    \"nombre\": \"Jorge\",\n    \"apellidos\": \"Ek Tun\",\n    \"email\": \"prueba@example.com\",\n    \"telefono\": \"9990000000\"\n  },\n  \"codigo_descuento\": \"INAPAM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"boleto_4\", r.boleto.id_boleto);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar boleto 4 (reembolso parcial)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/boletos/{{boleto_4}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos",
+                "{{boleto_4}}",
+                "cancelar"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Equipaje  [Endpoints 7 y 8 · trg_after_update_equipaje]",
+      "description": "Documentar, intentar entrega con talón falso.",
+      "item": [
+        {
+          "name": "Documentar maleta del boleto 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos/{{boleto_2}}/equipaje",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos",
+                "{{boleto_2}}",
+                "equipaje"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Maleta rígida azul\",\n  \"peso_kg\": 18.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"equipaje_1\", r.equipaje.id_equipaje);",
+                  "pm.collectionVariables.set(\"talon_1\", r.equipaje.codigo_talon);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Marcar ENTREGADO con talón incorrecto",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipaje/{{equipaje_1}}/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipaje",
+                "{{equipaje_1}}",
+                "estado"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"ENTREGADO\",\n  \"codigo_talon\": \"TAL-FALSO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: trigger\", () => pm.expect(r.origen).to.eql(\"trigger\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar equipaje por talón",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipaje?talon={{talon_1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipaje"
+              ],
+              "query": [
+                {
+                  "key": "talon",
+                  "value": "{{talon_1}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Horas reales del itinerario  [trg_after_itinerario_real]",
+      "description": "Corrida A. La maleta del boleto 2 (sube en Valladolid, baja en Playa) cambia de estado sola.",
+      "item": [
+        {
+          "name": "✘ Llegada a Valladolid antes de salir de Mérida",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/itinerario/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "itinerario",
+                "2"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"LLEGADA\",\n  \"hora\": \"{{fecha}}T10:30\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: api\", () => pm.expect(r.origen).to.eql(\"api\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Salida real de Mérida 08:06 → corrida EN_RUTA",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/itinerario/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "itinerario",
+                "1"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"SALIDA\",\n  \"hora\": \"{{fecha}}T08:06\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Llegada real a Valladolid 10:52 (+22 min)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/itinerario/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "itinerario",
+                "2"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"LLEGADA\",\n  \"hora\": \"{{fecha}}T10:52\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Salida real de Valladolid 11:00 → maleta EN_TRANSITO",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/itinerario/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "itinerario",
+                "2"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"SALIDA\",\n  \"hora\": \"{{fecha}}T11:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Llegada real a Cancún 13:20",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/itinerario/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "itinerario",
+                "3"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"LLEGADA\",\n  \"hora\": \"{{fecha}}T13:20\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Salida real de Cancún 13:35",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/itinerario/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "itinerario",
+                "3"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"SALIDA\",\n  \"hora\": \"{{fecha}}T13:35\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Llegada real a Playa 14:40 → FINALIZADA, maleta DESCARGADO",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}/itinerario/4",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}",
+                "itinerario",
+                "4"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evento\": \"LLEGADA\",\n  \"hora\": \"{{fecha}}T14:40\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle de la corrida A (programado vs. real)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_a}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_a}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Entrega de equipaje",
+      "description": "Con el talón correcto el trigger permite la entrega.",
+      "item": [
+        {
+          "name": "Entregar maleta con el talón correcto",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/equipaje/{{equipaje_1}}/estado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipaje",
+                "{{equipaje_1}}",
+                "estado"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"ENTREGADO\",\n  \"codigo_talon\": \"{{talon_1}}\",\n  \"observacion\": \"Entregada en andén de descenso\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historial de auditoría de la maleta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/equipaje/{{equipaje_1}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "equipaje",
+                "{{equipaje_1}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Cancelar corrida  [Endpoint 2 · trg_after_cancelar_corrida]",
+      "description": "Corrida C: tiene boleto, equipaje, conductor, unidad y andén.",
+      "item": [
+        {
+          "name": "Boleto 5 en corrida C",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_corrida\": \"{{corrida_c}}\",\n  \"numero_asiento\": 1,\n  \"orden_origen\": 1,\n  \"orden_destino\": 4,\n  \"pasajero\": {\n    \"nombre\": \"Sofía\",\n    \"apellidos\": \"Chan Cauich\",\n    \"email\": \"prueba@example.com\",\n    \"telefono\": \"9990000000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.collectionVariables.set(\"boleto_5\", r.boleto.id_boleto);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Maleta del boleto 5",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/boletos/{{boleto_5}}/equipaje",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "boletos",
+                "{{boleto_5}}",
+                "equipaje"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Mochila de viaje\",\n  \"peso_kg\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancelar corrida C (ver \"antes\" y \"despues\")",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_c}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_c}}",
+                "cancelar"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "✘ Cancelar otra vez la corrida C",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_c}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_c}}",
+                "cancelar"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Rechazado por: api\", () => pm.expect(r.origen).to.eql(\"api\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Reasignar unidad (extra)",
+      "description": "Falla mecánica en la corrida D.",
+      "item": [
+        {
+          "name": "Corrida D: RM-101 → RM-102 por falla mecánica",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/corridas/{{corrida_d}}/asignar-unidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "corridas",
+                "{{corrida_d}}",
+                "asignar-unidad"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_autobus\": \"{{bus_rm102}}\",\n  \"motivo\": \"Falla mecánica en frenos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001/api"
+    },
+    {
+      "key": "fecha",
+      "value": ""
+    },
+    {
+      "key": "fecha_sig",
+      "value": ""
+    },
+    {
+      "key": "bus_rm101",
+      "value": ""
+    },
+    {
+      "key": "bus_rm102",
+      "value": ""
+    },
+    {
+      "key": "bus_rm201",
+      "value": ""
+    },
+    {
+      "key": "bus_rm202_mantenimiento",
+      "value": ""
+    },
+    {
+      "key": "cond_jose_luis",
+      "value": ""
+    },
+    {
+      "key": "cond_maria",
+      "value": ""
+    },
+    {
+      "key": "cond_ricardo_vencida",
+      "value": ""
+    },
+    {
+      "key": "ruta_mid_pcm",
+      "value": ""
+    },
+    {
+      "key": "ruta_mid_ctm",
+      "value": ""
+    },
+    {
+      "key": "serv_economico",
+      "value": ""
+    },
+    {
+      "key": "serv_primera",
+      "value": ""
+    },
+    {
+      "key": "term_merida",
+      "value": ""
+    },
+    {
+      "key": "term_valladolid",
+      "value": ""
+    },
+    {
+      "key": "anden1_merida",
+      "value": ""
+    },
+    {
+      "key": "corrida_a",
+      "value": ""
+    },
+    {
+      "key": "corrida_b",
+      "value": ""
+    },
+    {
+      "key": "corrida_c",
+      "value": ""
+    },
+    {
+      "key": "corrida_d",
+      "value": ""
+    },
+    {
+      "key": "asig_anden_a",
+      "value": ""
+    },
+    {
+      "key": "boleto_1",
+      "value": ""
+    },
+    {
+      "key": "folio_1",
+      "value": ""
+    },
+    {
+      "key": "boleto_2",
+      "value": ""
+    },
+    {
+      "key": "boleto_4",
+      "value": ""
+    },
+    {
+      "key": "boleto_5",
+      "value": ""
+    },
+    {
+      "key": "equipaje_1",
+      "value": ""
+    },
+    {
+      "key": "talon_1",
+      "value": ""
+    }
+  ]
+}

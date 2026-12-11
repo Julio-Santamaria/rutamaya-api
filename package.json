@@ -1,0 +1,15 @@
+{
+  "name": "rutamaya-api",
+  "version": "1.0.0",
+  "description": "API transaccional de la Terminal de Autobuses RutaMaya",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "pg": "^8.13.1"
+  }
+}
